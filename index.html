@@ -264,7 +264,7 @@
         <p><b>Tap</b> a square for ✕, tap again to clear it.</p>
         <p><b>Double-tap</b> to park a car. Drag to ✕ lots of squares.</p>
         <p>A wrong car costs a <svg class="ico"><use href="#gascan"/></svg>. Run out and the level restarts.</p>
-        <p><b>Park</b> button: puts a car in the right spot for you. <b>💡</b> button: shows the next move and why. You earn more as you clear levels.</p>
+        <p><b>Park</b> button: puts a car in the right spot for you. <b>💡</b> button: shows the next move and why. They refill every level.</p>
       </div>
       <button class="btn wide" id="clear">Clear the board</button>
       <button class="btn wide" id="restart">Restart this level</button>
@@ -548,6 +548,7 @@
       tag.className = 'tag ' + t[0]; tag.textContent = t[1];
       $('assist').textContent = level <= 3 ? 'Tip: a zone with just one square must have a car in it 🚗' : '';
       buildBoard(); render(); renderHearts();
+      if (window.cardokuRefill) window.cardokuRefill();
       $('boardwrap').classList.remove('loading');
     }, 30);
   }
@@ -616,10 +617,11 @@
         p.className = 'smk';
         const size = 40 + Math.random() * 22;                 // % of the square
         p.style.width = p.style.height = size + '%';
-        p.style.left = (45 + Math.random() * 25 - size / 2) + '%';   // around the rear wheels (right side)
-        p.style.top = (60 + Math.random() * 12 - size / 2) + '%';
-        p.style.setProperty('--dx', (-10 - Math.random() * 25) + '%');
-        p.style.setProperty('--dy', (-15 - Math.random() * 20) + '%');
+        // The car faces front-left, so its rear wheel sits at the right of the picture (~88% across, ~60% down the square).
+        p.style.left = (80 + Math.random() * 14 - size / 2) + '%';
+        p.style.top = (54 + Math.random() * 12 - size / 2) + '%';
+        p.style.setProperty('--dx', (-8 + Math.random() * 14) + '%');   // billows back and up from the rear tyre
+        p.style.setProperty('--dy', (-18 - Math.random() * 22) + '%');
         cell.appendChild(p);
         setTimeout(() => p.remove(), 1350);
       }, i * 85);
@@ -825,16 +827,17 @@
   let activeHint = null;
   function clearHighlights() { boardEl.querySelectorAll('.glow, .look').forEach(e => e.classList.remove('glow', 'look')); }
   function hideHint() { activeHint = null; $('hintbar').classList.remove('show'); clearHighlights(); }
-  // Park / hint allowances: saved on the phone, refilled as you clear levels.
-  const TOOL_MAX = 9;
-  let parkLeft = +(localStorage.getItem('cardoku.park') ?? 5), hintLeft = +(localStorage.getItem('cardoku.hints') ?? 5);
+  // Park / hint allowances: refilled at the start of every level (and every retry).
+  const HINTS_PER_LEVEL = 3, PARKS_PER_LEVEL = 2;
+  let parkLeft = PARKS_PER_LEVEL, hintLeft = HINTS_PER_LEVEL;
   function updateTools() {
-    localStorage.setItem('cardoku.park', parkLeft); localStorage.setItem('cardoku.hints', hintLeft);
     $('parkCount').textContent = parkLeft; $('hintCount').textContent = hintLeft;
     $('park').classList.toggle('empty', parkLeft <= 0); $('hint').classList.toggle('empty', hintLeft <= 0);
   }
+  function refillTools() { parkLeft = PARKS_PER_LEVEL; hintLeft = HINTS_PER_LEVEL; updateTools(); }
   function nudge(el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-  window.cardokuReward = () => { hintLeft = Math.min(TOOL_MAX, hintLeft + 1); if (level % 2 === 0) parkLeft = Math.min(TOOL_MAX, parkLeft + 1); updateTools(); };
+  window.cardokuReward = () => {};
+  window.cardokuRefill = refillTools;
   $('park').onclick = () => {
     if (done) return;
     if (parkLeft <= 0) { nudge($('park')); return; }
