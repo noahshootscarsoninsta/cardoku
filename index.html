@@ -80,10 +80,40 @@
   .cell.bb { border-bottom: 3px solid var(--edge); }
   .cell svg, .cell img { position: absolute; inset: 0; margin: auto; }
   .cell img { width: 94%; height: 94%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
-  .cell .x { width: 62%; height: 62%; opacity: .8; }
-  .cell .x.wrong { opacity: 1; }
-  .cell .car { animation: pop .22s ease-out; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
-  .cell .crash { animation: spinout .55s ease-in forwards; }
+  .cell .x { width: 62%; height: 62%; }
+  /* parked cars sway like they're holding a little drift */
+  .cell .car { filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); animation: idle 2.6s ease-in-out var(--d, 0s) infinite; transform-origin: 55% 60%; }
+  /* a fresh correct car does a donut first */
+  .cell .car.donut { animation: donut 1.05s cubic-bezier(.3,.1,.3,1), idle 2.6s ease-in-out 1.05s infinite; }
+  .cell .smoke { position: absolute; inset: 8%; border-radius: 50%; pointer-events: none;
+    border: 5px solid rgba(255,255,255,.85); filter: blur(2px); animation: smoke 1.1s ease-out forwards; }
+  .cell .crash { animation: crash .8s cubic-bezier(.5,0,.7,1) forwards; }
+  .cell .boom { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cell, 60px) * .7);
+    pointer-events: none; animation: boom .8s ease-out forwards; }
+  @keyframes idle {
+    0%, 100% { transform: rotate(-5deg) translateX(-3%); }
+    50% { transform: rotate(6deg) translateX(3%); }
+  }
+  @keyframes donut {
+    0% { transform: scale(.3) rotate(0deg) translateX(0); }
+    12% { transform: scale(1) rotate(40deg) translateX(14%); }
+    85% { transform: scale(1) rotate(700deg) translateX(14%); }
+    100% { transform: scale(1) rotate(720deg) translateX(0); }
+  }
+  @keyframes smoke { 0% { transform: scale(.3); opacity: .9; } 70% { opacity: .5; } 100% { transform: scale(1.35); opacity: 0; } }
+  @keyframes crash {
+    0% { transform: translateX(-110%) rotate(-8deg); }
+    40% { transform: translateX(0) rotate(0); }
+    50% { transform: translateX(6%) rotate(10deg) scale(1.08, .85); }
+    70% { transform: translateX(-4%) rotate(-14deg) scale(.95); opacity: 1; }
+    100% { transform: translateY(14%) rotate(30deg) scale(.8); opacity: 0; }
+  }
+  @keyframes boom { 0%, 38% { transform: scale(0); opacity: 0; } 55% { transform: scale(1.3); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+  .hintbar { display: none; width: 100%; max-width: 520px; margin: 0 0 12px; background: var(--panel); border-radius: 16px; box-shadow: var(--shadow);
+    padding: 12px 14px; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; }
+  .hintbar.show { display: flex; animation: fade .2s; }
+  .hintbar span { flex: 1; }
+  .hintbar .btn { padding: 9px 14px; min-width: 0; font-size: 15px; white-space: nowrap; }
   .cell.bad::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: repeating-linear-gradient(45deg, rgba(220,60,60,.45) 0 6px, rgba(220,60,60,.12) 6px 12px); }
   .cell.hint { animation: flash 1s ease-in-out 2; }
@@ -128,10 +158,12 @@
 <svg width="0" height="0" style="position:absolute">
   <defs>
     <symbol id="mark" viewBox="0 0 20 20">
-      <path d="M4 4 L16 16 M16 4 L4 16" stroke="#3a2b22" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M4 4 L16 16 M16 4 L4 16" stroke="rgba(40,28,22,.45)" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M4 4 L16 16 M16 4 L4 16" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
     </symbol>
     <symbol id="markwrong" viewBox="0 0 20 20">
-      <path d="M4 4 L16 16 M16 4 L4 16" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/>
+      <path d="M4 4 L16 16 M16 4 L4 16" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+      <path d="M4 4 L16 16 M16 4 L4 16" stroke="#d63031" stroke-width="3" stroke-linecap="round"/>
     </symbol>
     <!-- red jerry can = one life -->
     <symbol id="gascan" viewBox="0 0 24 24">
@@ -154,6 +186,8 @@
 </div>
 <div class="rules">Park one <b>car</b> in every <b>row</b>, <b>column</b> and <b>colour zone</b>. Cars can't touch, not even at the corners.<br><b>Tap</b> for ✕, tap again to clear it. <b>Double-tap</b> for a car. Drag to mark lots of ✕s. A wrong car costs a <svg class="ico"><use href="#gascan"/></svg>.</div>
 
+<div class="hintbar" id="hintbar"><span id="hintText"></span><button class="btn primary" id="hintDo">Do it</button></div>
+
 <div class="boardwrap" id="boardwrap">
   <div id="board"></div>
   <div class="loadmsg">Warming up the engine…</div>
@@ -164,7 +198,7 @@
 <div class="controls">
   <button class="btn" id="undo">Undo</button>
   <button class="btn" id="clear">Clear</button>
-  <button class="btn" id="hint">Hint −<svg class="ico"><use href="#gascan"/></svg></button>
+  <button class="btn" id="hint">Hint 💡</button>
 </div>
 
 <div class="overlay" id="win">
@@ -448,6 +482,8 @@
 
   function buildBoard() {
     boardEl.style.setProperty('--n', n);
+    boardEl.style.setProperty('--cell', Math.round((boardEl.clientWidth || 340) / n) + 'px');
+    hideHint();
     boardEl.innerHTML = '';
     cells = [];
     for (let r = 0; r < n; r++) {
@@ -481,14 +517,17 @@
       const want = ['', 'x', 'car', 'xw'][s];
       if (d.dataset.v !== want && !d.dataset.crashing) {
         d.dataset.v = want;
-        d.innerHTML = s === 2 ? '<img class="car" src="car.png" alt="">'
+        const fresh = justParked && justParked[0] === r && justParked[1] === c;
+        d.innerHTML = s === 2 ? `<img class="car${fresh ? ' donut' : ''}" src="car.png" alt="" style="--d:${(-Math.random() * 2.6).toFixed(2)}s">${fresh ? '<span class="smoke"></span>' : ''}`
           : s === 1 ? '<svg class="x"><use href="#mark"/></svg>'
           : s === 3 ? '<svg class="x wrong"><use href="#markwrong"/></svg>' : '';
       }
       d.classList.toggle('bad', s === 2 && bad.has(r * n + c));
     }
+    justParked = null;
     if (!done && cars.length === n && bad.size === 0) win();
   }
+  let justParked = null;
 
   function renderHearts() {
     $('hearts').innerHTML = Array.from({ length: MAX_HEARTS }, (_, i) => `<svg class="can ${i < hearts ? '' : 'lost'}"><use href="#gascan"/></svg>`).join('');
@@ -515,14 +554,14 @@
 
   // Placing a car on a square that isn't part of the answer = crash.
   function tryCar(r, c) {
-    if (solution[r] === c) { set(r, c, 2); return; }
+    if (solution[r] === c) { set(r, c, 2); justParked = [r, c]; if (navigator.vibrate) navigator.vibrate(25); return; }
     const d = cells[r][c];
     d.dataset.crashing = '1';
-    d.innerHTML = '<img class="crash" src="car.png" alt="">';
+    d.innerHTML = '<img class="crash" src="car.png" alt=""><span class="boom">💥</span>';
     set(r, c, 3);
     history.pop(); // a crash can't be undone
     loseHeart();
-    setTimeout(() => { delete d.dataset.crashing; render(); }, 560);
+    setTimeout(() => { delete d.dataset.crashing; render(); }, 820);
   }
 
   function win() {
@@ -550,6 +589,7 @@
     if (done) return;
     const p = cellAt(e.clientX, e.clientY); if (!p) return;
     e.preventDefault();
+    if (activeHint) hideHint();
     drag = { start: p, moved: false, paint: state[p[0]][p[1]] === 0, group: history.length };
   });
   window.addEventListener('pointermove', e => {
@@ -587,25 +627,104 @@
 
   $('undo').onclick = () => {
     if (done) return;
+    hideHint();
     const h = history.pop(); if (!h) return;
     for (const [r, c, v] of (h.group ? h.group.slice().reverse() : [h])) state[r][c] = v;
     render();
   };
   $('clear').onclick = () => {
     if (done) return;
+    hideHint();
     const steps = [];
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (state[r][c] === 1 || state[r][c] === 2) { steps.push([r, c, state[r][c]]); state[r][c] = 0; }
     if (steps.length) history.push({ group: steps });
     render();
   };
+  // ---------- Hints: find the next logical move, explain it, offer to do it ----------
+  const ord = k => ['1st', '2nd', '3rd'][k] || `${k + 1}th`;
+  function nextHint() {
+    // 1) a ✕ sitting on a square that actually needs a car
+    for (let r = 0; r < n; r++) if (state[r][solution[r]] === 1)
+      return { text: `That ✕ is in the wrong place: this square needs a car.`, glow: [[r, solution[r]]], look: [], act: () => set(r, solution[r], 0), label: 'Clear it' };
+    // open squares = not ruled out by parked cars or by correct ✕s
+    const open = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => state[r][c] === 0 || (state[r][c] === 1 && solution[r] === c)));
+    const cars = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (state[r][c] === 2) cars.push([r, c]);
+    const hits = (r, c, rr, cc) => rr === r || cc === c || regions[rr][cc] === regions[r][c] || (Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1);
+    for (const [r, c] of cars) for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) if (hits(r, c, rr, cc)) open[rr][cc] = false;
+    const groups = [];
+    for (let id = 0; id < n; id++) { const cs = []; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (regions[r][c] === id) cs.push([r, c]); groups.push({ kind: 'zone', name: 'This zone', cs }); }
+    for (let i = 0; i < n; i++) groups.push({ kind: 'row', name: `The ${ord(i)} row`, idx: i, cs: [...Array(n).keys()].map(c => [i, c]) });
+    for (let i = 0; i < n; i++) groups.push({ kind: 'col', name: `The ${ord(i)} column`, idx: i, cs: [...Array(n).keys()].map(r => [r, i]) });
+    const filled = g => g.cs.some(([r, c]) => state[r][c] === 2);
+    const openOf = g => g.cs.filter(([r, c]) => open[r][c]);
+    const has = (list, r, c) => list.some(([a, b]) => a === r && b === c);
+    const xMarks = cells => () => { const s = history.length; for (const [r, c] of cells) set(r, c, 1); const st = history.splice(s); if (st.length) history.push({ group: st }); };
+    // 2) a car the player has earned but not ✕'d their way to: a group with one open square
+    for (const g of groups) {
+      if (filled(g)) continue;
+      const o = openOf(g);
+      if (o.length === 1) {
+        const [r, c] = o[0];
+        const why = g.kind === 'zone' ? 'This zone only has one square left' : `${g.name} only has one square left`;
+        return { text: `${why}, so a car goes here.`, glow: [[r, c]], look: g.cs.filter(([a, b]) => !(a === r && b === c)), act: () => tryCar(r, c), label: 'Park it 🚗' };
+      }
+    }
+    // 3) squares that parked cars already rule out but aren't ✕'d yet
+    const loose = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (state[r][c] === 0 && !open[r][c]) loose.push([r, c]);
+    if (loose.length && cars.length) {
+      return { text: `Your parked cars already rule out these squares. ✕ them to see what's left.`, glow: loose, look: [], act: xMarks(loose), label: '✕ them' };
+    }
+    // 4) a zone stuck in one row/column (or a row/column stuck in one zone)
+    for (const g of groups) {
+      if (filled(g)) continue;
+      const o = openOf(g); if (!o.length) continue;
+      for (const h of groups) {
+        if (h === g || filled(h) || h.kind === g.kind) continue;
+        if (!o.every(([r, c]) => has(h.cs, r, c))) continue;
+        const extra = openOf(h).filter(([r, c]) => !has(o, r, c));
+        if (!extra.length) continue;
+        const text = g.kind === 'zone'
+          ? `This zone only fits in ${h.name.toLowerCase().replace('the ', 'the ')}, so nothing else there can have a car.`
+          : `${g.name} only has room inside one zone, so the rest of that zone can't have a car.`;
+        return { text, glow: extra, look: o, act: xMarks(extra), label: '✕ them' };
+      }
+    }
+    // 5) a square that would leave some group with nowhere to go
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (!open[r][c]) continue;
+      for (const g of groups) {
+        if (filled(g) || has(g.cs, r, c)) continue;
+        const o = openOf(g);
+        if (o.length && o.every(([a, b]) => hits(r, c, a, b))) {
+          const what = g.kind === 'zone' ? 'that zone' : g.name.toLowerCase();
+          return { text: `A car here would block every open square of ${what}, so this square is out.`, glow: [[r, c]], look: o, act: xMarks([[r, c]]), label: '✕ it' };
+        }
+      }
+    }
+    // 6) deeper logic needed: just give them a car
+    const r = [...Array(n).keys()].find(i => state[i][solution[i]] !== 2);
+    if (r === undefined) return null;
+    return { text: `This one needs deeper thinking. Here's a car to get you rolling.`, glow: [[r, solution[r]]], look: [], act: () => tryCar(r, solution[r]), label: 'Park it 🚗' };
+  }
+  let activeHint = null;
+  function clearHighlights() { boardEl.querySelectorAll('.glow, .look').forEach(e => e.classList.remove('glow', 'look')); }
+  function hideHint() { activeHint = null; $('hintbar').classList.remove('show'); clearHighlights(); }
   $('hint').onclick = () => {
-    if (done || hearts <= 1) { if (!done) { const h = $('hearts'); h.classList.remove('hit'); void h.offsetWidth; h.classList.add('hit'); } return; }
-    const missing = shuffle([...Array(n).keys()]).find(r => state[r][solution[r]] !== 2);
-    if (missing === undefined) return;
-    hearts--; renderHearts();
-    set(missing, solution[missing], 2);
-    render();
-    const d = cells[missing][solution[missing]]; d.classList.remove('hint'); void d.offsetWidth; d.classList.add('hint');
+    if (done) return;
+    clearHighlights();
+    const h = nextHint(); if (!h) return;
+    activeHint = h;
+    for (const [r, c] of h.look) cells[r][c].classList.add('look');
+    for (const [r, c] of h.glow) cells[r][c].classList.add('glow');
+    $('hintText').textContent = h.text;
+    $('hintDo').textContent = h.label;
+    $('hintbar').classList.add('show');
+  };
+  $('hintDo').onclick = () => {
+    if (!activeHint || done) return;
+    const h = activeHint; hideHint(); h.act(); render();
   };
   $('next').onclick = () => startLevel(true);
   $('retry').onclick = () => startLevel(false);
