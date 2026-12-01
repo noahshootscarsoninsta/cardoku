@@ -198,8 +198,15 @@
   .card h2 { margin: 6px 0 4px; font-size: 26px; }
   .card p { margin: 4px 0 16px; color: var(--muted); }
   .road { position: relative; height: 40px; margin: 0 -24px 10px; background: #5b4a3e; border-top: 2px dashed #f7e3a3; overflow: hidden; }
-  .road img { position: absolute; top: 6px; width: 84px; height: auto; animation: drive 2.4s linear infinite; }
-  @keyframes drive { from { left: -70px; } to { left: 110%; } }
+  /* win-screen car: drives right → left (the way it faces) doing a burnout */
+  .road { height: 46px; }
+  .roadcar { position: absolute; top: 5px; width: 84px; z-index: 2; animation: driveLeft 2.8s linear infinite; }
+  .roadcar img { width: 100%; height: auto; display: block; animation: burn .09s linear infinite; }
+  @keyframes driveLeft { from { left: 105%; } to { left: -100px; } }
+  .rsmk { position: absolute; border-radius: 50%; pointer-events: none; z-index: 1;
+    background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(230,230,230,.7) 45%, rgba(220,220,220,0) 70%);
+    animation: rsmk 1.2s ease-out forwards; }
+  @keyframes rsmk { 0% { transform: scale(.4); opacity: .95; } 100% { transform: translate(14px, -10px) scale(2.1); opacity: 0; } }
   .bigicon { font-size: 54px; margin-top: 18px; }
 </style>
 </head>
@@ -279,7 +286,7 @@
     <div class="credit">📸 @noahshootscars_</div>
     <div class="body">
       <h2 id="winTitle">Parked! 🏁</h2>
-      <div class="road"><img src="car.png" alt=""></div>
+      <div class="road" id="road"><div class="roadcar" id="roadcar"><img src="car.png" alt=""></div></div>
       <p id="winText"></p>
       <button class="btn primary" id="next">Next level →</button>
     </div>
@@ -604,6 +611,22 @@
   let justParked = null;
 
   boardEl.addEventListener('animationend', e => { if (e.target.classList.contains('donut')) e.target.classList.remove('donut'); });
+
+  // Win screen: the car burns out across the road, leaving tyre smoke behind its back wheels.
+  setInterval(() => {
+    if (!$('win').classList.contains('show')) return;
+    const road = $('road'), car = $('roadcar');
+    const rearX = car.offsetLeft + car.offsetWidth * 0.9;       // back wheels are on the right of the picture
+    if (rearX < -20 || rearX > road.offsetWidth + 20) return;
+    const p = document.createElement('span');
+    p.className = 'rsmk';
+    const size = 16 + Math.random() * 14;
+    p.style.width = p.style.height = size + 'px';
+    p.style.left = (rearX - size / 2 + (Math.random() * 8 - 4)) + 'px';
+    p.style.top = (24 - size / 2 + (Math.random() * 6 - 3)) + 'px';
+    road.appendChild(p);
+    setTimeout(() => p.remove(), 1250);
+  }, 60);
 
   // Burnouts: now and then one random parked car shudders on the spot and smokes up its square.
   function burnout(img) {
