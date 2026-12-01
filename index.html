@@ -115,10 +115,10 @@
   /* every so often a parked car does a burnout on the spot: it shudders and pours out tyre smoke (kept inside its square) */
   .cell .car.burn { animation: burn .09s linear 20; }
   @keyframes burn { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-1.5%, .8%); } 50% { transform: translate(1%, -.6%) rotate(.6deg); } 75% { transform: translate(-.6%, .6%) rotate(-.6deg); } }
-  .cell .smk { position: absolute; border-radius: 50%; pointer-events: none; z-index: 1;
+  .cell .smk { position: absolute; border-radius: 50%; pointer-events: none; z-index: 3;
     background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(235,235,235,.75) 45%, rgba(220,220,220,0) 70%);
     animation: smk 1.3s ease-out forwards; }
-  @keyframes smk { 0% { transform: translate(0, 0) scale(.3); opacity: 0; } 15% { opacity: .95; } 100% { transform: translate(var(--dx), var(--dy)) scale(1.5); opacity: 0; } }
+  @keyframes smk { 0% { transform: translate(0, 0) scale(.6); opacity: .5; } 12% { opacity: .95; } 100% { transform: translate(var(--dx), var(--dy)) scale(1.5); opacity: 0; } }
   .cell .smoke { position: absolute; left: 6%; right: 6%; top: 52%; bottom: 6%; border-radius: 50%; pointer-events: none;
     border: 4px solid rgba(255,255,255,.9); filter: blur(1.5px); animation: smoke 1.3s ease-out forwards; }
   .cell .puff { position: absolute; right: 2%; bottom: 26%; width: 22%; height: 22%; border-radius: 50%; pointer-events: none;
@@ -203,10 +203,10 @@
   .roadcar { position: absolute; top: 5px; width: 84px; z-index: 2; animation: driveLeft 2.8s linear infinite; }
   .roadcar img { width: 100%; height: auto; display: block; animation: burn .09s linear infinite; }
   @keyframes driveLeft { from { left: 105%; } to { left: -100px; } }
-  .rsmk { position: absolute; border-radius: 50%; pointer-events: none; z-index: 1;
+  .rsmk { position: absolute; border-radius: 50%; pointer-events: none; z-index: 3;   /* on top of the car, covering the rear tyre */
     background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(230,230,230,.7) 45%, rgba(220,220,220,0) 70%);
     animation: rsmk 1.2s ease-out forwards; }
-  @keyframes rsmk { 0% { transform: scale(.4); opacity: .95; } 100% { transform: translate(14px, -10px) scale(2.1); opacity: 0; } }
+  @keyframes rsmk { 0% { transform: scale(.75); opacity: .95; } 100% { transform: translate(14px, -10px) scale(2.1); opacity: 0; } }
   .bigicon { font-size: 54px; margin-top: 18px; }
 </style>
 </head>
@@ -616,38 +616,43 @@
   setInterval(() => {
     if (!$('win').classList.contains('show')) return;
     const road = $('road'), car = $('roadcar');
-    const rearX = car.offsetLeft + car.offsetWidth * 0.9;       // back wheels are on the right of the picture
-    if (rearX < -20 || rearX > road.offsetWidth + 20) return;
-    const p = document.createElement('span');
-    p.className = 'rsmk';
-    const size = 16 + Math.random() * 14;
-    p.style.width = p.style.height = size + 'px';
-    p.style.left = (rearX - size / 2 + (Math.random() * 8 - 4)) + 'px';
-    p.style.top = (24 - size / 2 + (Math.random() * 6 - 3)) + 'px';
-    road.appendChild(p);
-    setTimeout(() => p.remove(), 1250);
-  }, 60);
+    // Rear tyre in car.png: centre ~95% across, touching the road ~86% down.
+    const img = car.firstElementChild;
+    const rearX = car.offsetLeft + car.offsetWidth * 0.93;
+    const rearY = car.offsetTop + img.offsetHeight * 0.74;
+    if (rearX < -20 || rearX > road.offsetWidth + 30) return;
+    for (let k = 0; k < 2; k++) {
+      const p = document.createElement('span');
+      p.className = 'rsmk';
+      const size = 18 + Math.random() * 16;
+      p.style.width = p.style.height = size + 'px';
+      p.style.left = (rearX - size / 2 + (Math.random() * 8 - 2)) + 'px';
+      p.style.top = (rearY - size / 2 + (Math.random() * 6 - 3)) + 'px';
+      road.appendChild(p);
+      setTimeout(() => p.remove(), 1250);
+    }
+  }, 40);
 
   // Burnouts: now and then one random parked car shudders on the spot and smokes up its square.
   function burnout(img) {
     const cell = img.parentNode;
     img.classList.remove('donut');
     img.classList.add('burn');
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 32; i++) {
       setTimeout(() => {
         if (!cell.isConnected) return;
         const p = document.createElement('span');
         p.className = 'smk';
-        const size = 40 + Math.random() * 22;                 // % of the square
+        const size = 38 + Math.random() * 24;                 // % of the square
         p.style.width = p.style.height = size + '%';
-        // The car faces front-left, so its rear wheel sits at the right of the picture (~88% across, ~60% down the square).
-        p.style.left = (80 + Math.random() * 14 - size / 2) + '%';
-        p.style.top = (54 + Math.random() * 12 - size / 2) + '%';
+        // Rear tyre in the square: centre ~92% across, ~58% down; touching the ground ~65% down.
+        p.style.left = (87 + Math.random() * 8 - size / 2) + '%';
+        p.style.top = (55 + Math.random() * 8 - size / 2) + '%';
         p.style.setProperty('--dx', (-8 + Math.random() * 14) + '%');   // billows back and up from the rear tyre
         p.style.setProperty('--dy', (-18 - Math.random() * 22) + '%');
         cell.appendChild(p);
         setTimeout(() => p.remove(), 1350);
-      }, i * 85);
+      }, i * 55);
     }
     setTimeout(() => img.classList.remove('burn'), 1850);
   }
